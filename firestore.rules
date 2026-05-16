@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net - Deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 0.1 Connection Test Path
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // 0.1 Globals
+    function isValidId(id) {
+      return id is string && id.size() <= 128;
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'marcos.paine@gmail.com' ||
+        request.auth.token.email == 'se.paine76@gmail.com'
+      );
+    }
+    function isOperador() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol == 'operador'
+      );
+    }
+    function isMember() {
+      return isSignedIn() && (isAdmin() || isOperador());
+    }
+
+    // -- VALIDATION HELPERS --
+    
+    function isValidUser(data) {
+      let isExplicitAdmin = request.auth.token.email == 'marcos.paine@gmail.com' || request.auth.token.email == 'se.paine76@gmail.com';
+      return data.keys().hasAll(['email', 'rol'])
+        && data.email is string && data.email.size() <= 150
+        && (isExplicitAdmin ? data.rol == 'admin' : (data.rol == 'admin' || data.rol == 'operador'))
+        && (!data.keys().hasAny(['nombre']) || (data.nombre is string && data.nombre.size() <= 100));
+    }
+
+    function isValidPredio(data) {
+      return data.keys().hasAll(['nombre', 'activo', 'creado_en'])
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.activo is bool
+        && (data.creado_en == request.time || data.creado_en is timestamp);
+    }
+    
+    function isValidPredioUpdate(data, prev) {
+      return data.keys().hasAll(['nombre', 'activo', 'creado_en'])
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.activo is bool;
+    }
+
+    function isValidChofer(data) {
+      return data.keys().hasAll(['nombre', 'activo', 'creado_en'])
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.activo is bool;
+    }
+
+    function isValidTransporte(data) {
+      return data.keys().hasAll(['nombre', 'activo', 'creado_en'])
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.activo is bool;
+    }
+
+    function isValidFaena(data) {
+      return data.keys().hasAll(['predioId', 'nombre', 'estado', 'creado_en'])
+        && data.predioId is string && data.predioId.size() <= 128
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.estado is string && data.estado.matches('^(activa|pausada|cerrada)$')
+        && (data.creado_en == request.time || data.creado_en is timestamp);
+    }
+
+    function isValidFaenaUpdate(data, prev) {
+      return data.keys().hasAll(['predioId', 'nombre', 'estado', 'creado_en'])
+        && data.nombre is string && data.nombre.size() <= 100
+        && data.estado is string && data.estado.matches('^(activa|pausada|cerrada)$');
+    }
+
+    function isValidFactor(data) {
+      return data.keys().hasAll(['especieMedida', 'factor', 'confirmado'])
+        && data.especieMedida is string && data.especieMedida.size() <= 100
+        && data.factor is number
+        && data.confirmado is bool;
+    }
+    
+    function isValidRegistro(data) {
+      return data.keys().hasAll(['uuid', 'numero_guia', 'fecha', 'faenaId', 'modo_medicion', 'metros_cubicos', 'empresa_transporte', 'conductor', 'registrado_por', 'creado_en'])
+        && data.uuid is string && data.uuid.size() <= 64
+        && data.numero_guia is string && data.numero_guia.size() <= 30
+        && data.fecha is string && data.fecha.size() <= 20
+        && data.faenaId is string && data.faenaId.size() <= 128
+        && data.modo_medicion is string && data.modo_medicion.matches('^(mr|m3_directo)$')
+        && data.metros_cubicos is number && data.metros_cubicos >= 0.0
+        && data.empresa_transporte is string && data.empresa_transporte.size() <= 100
+        && data.conductor is string && data.conductor.size() <= 100
+        && data.registrado_por == request.auth.uid
+        && (data.creado_en == request.time || data.creado_en is timestamp)
+        && (!data.keys().hasAny(['predio']) || (data.predio is string && data.predio.size() <= 128))
+        && (!data.keys().hasAny(['especieMedida']) || (data.especieMedida is string && data.especieMedida.size() <= 100))
+        && (!data.keys().hasAny(['clasificacion']) || (data.clasificacion is string && data.clasificacion.size() <= 100))
+        && (!data.keys().hasAny(['metros_ruma']) || data.metros_ruma is number)
+        && (!data.keys().hasAny(['factor_usado']) || data.factor_usado is number)
+        && (!data.keys().hasAny(['precio_m3']) || data.precio_m3 is number)
+        && (!data.keys().hasAny(['valor_total']) || data.valor_total is number)
+        && (!data.keys().hasAny(['observaciones']) || (data.observaciones is string && data.observaciones.size() <= 500));
+    }
+
+    function isValidRegistroUpdate(data, prev) {
+      return data.keys().hasAll(['uuid', 'numero_guia', 'fecha', 'faenaId', 'modo_medicion', 'metros_cubicos', 'empresa_transporte', 'conductor', 'registrado_por', 'creado_en'])
+        && data.uuid == prev.uuid
+        && data.numero_guia is string && data.numero_guia.size() <= 30
+        && data.fecha is string && data.fecha.size() <= 20
+        && data.faenaId == prev.faenaId
+        && data.modo_medicion is string && data.modo_medicion.matches('^(mr|m3_directo)$')
+        && data.metros_cubicos is number && data.metros_cubicos >= 0.0
+        && data.empresa_transporte is string && data.empresa_transporte.size() <= 100
+        && data.conductor is string && data.conductor.size() <= 100
+        && data.registrado_por == prev.registrado_por
+        && (!data.keys().hasAny(['predio']) || (data.predio is string && data.predio.size() <= 128))
+        && (!data.keys().hasAny(['especieMedida']) || (data.especieMedida is string && data.especieMedida.size() <= 100))
+        && (!data.keys().hasAny(['clasificacion']) || (data.clasificacion is string && data.clasificacion.size() <= 100))
+        && (!data.keys().hasAny(['metros_ruma']) || data.metros_ruma is number)
+        && (!data.keys().hasAny(['factor_usado']) || data.factor_usado is number)
+        && (!data.keys().hasAny(['precio_m3']) || data.precio_m3 is number)
+        && (!data.keys().hasAny(['valor_total']) || data.valor_total is number)
+        && (!data.keys().hasAny(['observaciones']) || (data.observaciones is string && data.observaciones.size() <= 500));
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /predios/{predioId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidPredio(incoming());
+      allow update: if isAdmin() && isValidPredioUpdate(incoming(), existing());
+      allow delete: if isAdmin();
+    }
+
+    match /transportes/{transporteId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidTransporte(incoming());
+      allow update: if isAdmin() && isValidTransporte(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /choferes/{choferId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidChofer(incoming());
+      allow update: if isAdmin() && isValidChofer(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /faenas/{faenaId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidFaena(incoming());
+      allow update: if isAdmin() && isValidFaenaUpdate(incoming(), existing());
+      allow delete: if isAdmin();
+    }
+
+    match /factores/{factorId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isValidFactor(incoming());
+    }
+
+    match /registros/{registroId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidRegistro(incoming());
+      allow update: if isAdmin() && isValidRegistroUpdate(incoming(), existing());
+      allow delete: if isAdmin();
+    }
+
+  }
+}

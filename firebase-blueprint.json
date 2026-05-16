@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered application user with access level",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "nombre": { "type": "string" },
+        "rol": { "type": "string", "enum": ["admin", "encargado"] }
+      },
+      "required": ["email", "rol"]
+    },
+    "Predio": {
+      "title": "Predio",
+      "description": "Property where forestry operations occur",
+      "type": "object",
+      "properties": {
+        "nombre": { "type": "string" },
+        "activo": { "type": "boolean" },
+        "creado_en": { "type": "timestamp" }
+      },
+      "required": ["nombre", "activo", "creado_en"]
+    },
+    "Transporte": {
+      "title": "Transporte",
+      "description": "Transport company",
+      "type": "object",
+      "properties": {
+        "nombre": { "type": "string" },
+        "activo": { "type": "boolean" },
+        "creado_en": { "type": "timestamp" }
+      },
+      "required": ["nombre", "activo", "creado_en"]
+    },
+    "Chofer": {
+      "title": "Chofer",
+      "description": "Driver of the transport",
+      "type": "object",
+      "properties": {
+        "nombre": { "type": "string" },
+        "activo": { "type": "boolean" },
+        "creado_en": { "type": "timestamp" }
+      },
+      "required": ["nombre", "activo", "creado_en"]
+    },
+    "Faena": {
+      "title": "Faena",
+      "description": "Active operational front inside a Predio",
+      "type": "object",
+      "properties": {
+        "predioId": { "type": "string" },
+        "nombre": { "type": "string" },
+        "descripcion": { "type": "string" },
+        "estado": { "type": "string", "enum": ["activa", "pausada", "cerrada"] },
+        "fecha_inicio": { "type": "string" },
+        "fecha_cierre": { "type": "string" },
+        "creado_en": { "type": "timestamp" }
+      },
+      "required": ["predioId", "nombre", "estado", "creado_en"]
+    },
+    "Factor": {
+      "title": "Factor",
+      "description": "Conversion factor reference",
+      "type": "object",
+      "properties": {
+        "especieMedida": { "type": "string" },
+        "factor": { "type": "number" },
+        "confirmado": { "type": "boolean" },
+        "notas": { "type": "string" }
+      },
+      "required": ["especieMedida", "factor", "confirmado"]
+    },
+    "Registro": {
+      "title": "Registro",
+      "description": "Dispatch load record",
+      "type": "object",
+      "properties": {
+        "uuid": { "type": "string" },
+        "numero_guia": { "type": "string" },
+        "fecha": { "type": "string" },
+        "faenaId": { "type": "string" },
+        "especieMedida": { "type": "string" },
+        "clasificacion": { "type": "string" },
+        "modo_medicion": { "type": "string", "enum": ["mr", "m3_directo"] },
+        "metros_ruma": { "type": "number" },
+        "factor_usado": { "type": "number" },
+        "metros_cubicos": { "type": "number" },
+        "empresa_transporte": { "type": "string" },
+        "conductor": { "type": "string" },
+        "precio_m3": { "type": "number" },
+        "valor_total": { "type": "number" },
+        "observaciones": { "type": "string" },
+        "registrado_por": { "type": "string" },
+        "creado_en": { "type": "timestamp" }
+      },
+      "required": ["uuid", "numero_guia", "fecha", "faenaId", "modo_medicion", "metros_cubicos", "empresa_transporte", "conductor", "registrado_por", "creado_en"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Users"
+    },
+    "/predios/{predioId}": {
+      "schema": { "$ref": "#/entities/Predio" },
+      "description": "Predios"
+    },
+    "/transportes/{transporteId}": {
+      "schema": { "$ref": "#/entities/Transporte" },
+      "description": "Empresas de transporte"
+    },
+    "/choferes/{choferId}": {
+      "schema": { "$ref": "#/entities/Chofer" },
+      "description": "Choferes"
+    },
+    "/faenas/{faenaId}": {
+      "schema": { "$ref": "#/entities/Faena" },
+      "description": "Faenas"
+    },
+    "/factores/{factorId}": {
+      "schema": { "$ref": "#/entities/Factor" },
+      "description": "Factores de conversion"
+    },
+    "/registros/{registroId}": {
+      "schema": { "$ref": "#/entities/Registro" },
+      "description": "Registros de camiones"
+    }
+  }
+}
